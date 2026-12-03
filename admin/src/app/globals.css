@@ -1,0 +1,133 @@
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap");
+@import "tailwindcss";
+@source "..";
+
+/*
+  Paleta NV Coffe Admin
+  crema · marrón café · beige · verde oliva
+  Todos los colores son tokens: el modo oscuro solo redefine los valores.
+*/
+:root {
+  --bg: #f7f1e8;          /* crema */
+  --surface: #fffdf9;     /* tarjetas */
+  --surface-2: #f3ebdf;   /* bandas, inputs */
+  --beige: #eadfcf;
+  --line: #e3d5c1;
+  --text: #2e1d14;        /* espresso */
+  --muted: #7a6656;
+  --primary: #6f4e37;     /* marrón café */
+  --primary-ink: #fffaf2;
+  --primary-soft: #efe2d3;
+  --accent: #c08a4b;      /* caramelo */
+  --olive: #66753a;       /* verde oliva: éxito */
+  --olive-soft: #e7ebd6;
+  --warn: #b7791f;
+  --warn-soft: #f7e8c9;
+  --danger: #b4483a;
+  --danger-soft: #f6dcd6;
+  --sidebar: #2b1a12;
+  --sidebar-2: #3a251a;
+  --sidebar-text: #f3e6d6;
+  --sidebar-muted: #b89e88;
+  --chart-1: #6f4e37;
+  --chart-2: #66753a;
+  --chart-3: #c08a4b;
+  --chart-4: #a3826a;
+  --chart-5: #d8c3a5;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1c140f;
+    --surface: #251b15;
+    --surface-2: #2e221a;
+    --beige: #3a2c22;
+    --line: #433328;
+    --text: #f4e9dc;
+    --muted: #bba693;
+    --primary: #d2a679;
+    --primary-ink: #24170f;
+    --primary-soft: #3b2b20;
+    --accent: #e0aa6a;
+    --olive: #a9bb6c;
+    --olive-soft: #2d3320;
+    --warn: #e5b45a;
+    --warn-soft: #3d3019;
+    --danger: #e58a7b;
+    --danger-soft: #42241f;
+    --sidebar: #140d09;
+    --sidebar-2: #23170f;
+    --chart-1: #d2a679;
+    --chart-2: #a9bb6c;
+    --chart-3: #e0aa6a;
+    --chart-4: #9c8471;
+    --chart-5: #5e4a3b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1c140f;
+  --surface: #251b15;
+  --surface-2: #2e221a;
+  --beige: #3a2c22;
+  --line: #433328;
+  --text: #f4e9dc;
+  --muted: #bba693;
+  --primary: #d2a679;
+  --primary-ink: #24170f;
+  --primary-soft: #3b2b20;
+  --accent: #e0aa6a;
+  --olive: #a9bb6c;
+  --olive-soft: #2d3320;
+  --warn: #e5b45a;
+  --warn-soft: #3d3019;
+  --danger: #e58a7b;
+  --danger-soft: #42241f;
+  --sidebar: #140d09;
+  --sidebar-2: #23170f;
+  --chart-1: #d2a679;
+  --chart-2: #a9bb6c;
+  --chart-3: #e0aa6a;
+  --chart-4: #9c8471;
+  --chart-5: #5e4a3b;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-beige: var(--beige);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent: var(--accent);
+  --color-olive: var(--olive);
+  --color-olive-soft: var(--olive-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-2: var(--sidebar-2);
+  --color-sidebar-text: var(--sidebar-text);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces", Georgia, serif;
+}
+
+html, body { background: var(--bg); color: var(--text); }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+.tabular { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scroll-thin { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+
+@media print {
+  body * { visibility: hidden !important; }
+  .print-area, .print-area * { visibility: visible !important; }
+  .print-area { position: absolute; inset: 0 auto auto 0; width: 80mm; }
+}
