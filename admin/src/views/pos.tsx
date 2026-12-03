@@ -673,6 +673,9 @@ function CheckoutDialog({
   );
 }
 
+// En la vista previa embebida (iframe) el navegador no permite imprimir.
+const canPrint = () => typeof window !== "undefined" && window.self === window.top;
+
 export function ReceiptDialog({ sale, onClose }: { sale: Sale; onClose: () => void }) {
   const cashier = DEMO_USERS.find((u) => u.id === sale.cashierId);
   const base = round2(sale.total / (1 + IGV));
@@ -685,9 +688,11 @@ export function ReceiptDialog({ sale, onClose }: { sale: Sale; onClose: () => vo
       description={`Pedido #${sale.number} · ${ORDER_LABEL[sale.orderType]}`}
       footer={
         <>
-          <Button variant="outline" onClick={() => window.print()}>
-            <Printer className="h-4 w-4" /> Imprimir ticket
-          </Button>
+          {canPrint() && (
+            <Button variant="outline" onClick={() => window.print()}>
+              <Printer className="h-4 w-4" /> Imprimir ticket
+            </Button>
+          )}
           <Button onClick={onClose}>Listo</Button>
         </>
       }
