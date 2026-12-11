@@ -253,3 +253,26 @@ export function useToast() {
   ) : null;
   return { toast: setMsg, toastNode: node };
 }
+
+export function Kpi({ icon, label, value, hint, tone }: { icon: React.ReactNode; label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: "warn" | "accent" | "danger" | "ok" }) {
+  return (
+    <Card className="p-4">
+      <div className="flex items-center gap-2 text-sm text-muted">
+        <span
+          className={cn(
+            "grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary",
+            tone === "warn" && "bg-warn-soft text-warn",
+            tone === "accent" && "bg-warn-soft text-accent",
+            tone === "danger" && "bg-danger-soft text-danger",
+            tone === "ok" && "bg-olive-soft text-olive",
+          )}
+        >
+          {icon}
+        </span>
+        <span className="truncate">{label}</span>
+      </div>
+      <div className="tabular mt-2 font-display text-2xl font-semibold">{value}</div>
+      {hint && <div className="mt-0.5 text-xs text-muted">{hint}</div>}
+    </Card>
+  );
+}

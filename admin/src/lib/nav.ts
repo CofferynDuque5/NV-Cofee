@@ -31,7 +31,7 @@ export const NAV: NavGroup[] = [
       { slug: "pos", label: "Punto de venta", icon: "ShoppingCart", phase: 1, roles: [...ADMIN, "cajero"], summary: "Ventas en mostrador" },
       { slug: "caja", label: "Caja", icon: "Banknote", phase: 1, roles: [...ADMIN, "cajero"], summary: "Apertura, arqueo y cierre" },
       {
-        slug: "pedidos", label: "Pedidos", icon: "ClipboardList", phase: 2, roles: [...ADMIN, "cajero", "barista"],
+        slug: "pedidos", label: "Pedidos", icon: "ClipboardList", phase: 3, roles: [...ADMIN, "cajero", "barista"],
         summary: "Seguimiento de pedidos en local, para llevar y delivery.",
         features: ["Estados del pedido en tiempo real", "Prioridades y notas especiales", "Tiempos de preparación", "Comunicación caja ↔ barra ↔ cocina"],
       },
@@ -94,7 +94,7 @@ export const NAV: NavGroup[] = [
         features: ["Carrito y direcciones", "Zonas y tarifas de envío", "Asignación y seguimiento de repartidores"],
       },
       {
-        slug: "reportes", label: "Reportes", icon: "BarChart3", phase: 2, roles: ADMIN,
+        slug: "reportes", label: "Reportes", icon: "BarChart3", phase: 3, roles: ADMIN,
         summary: "Reportes con filtros, comparaciones y exportación.",
         features: ["Ventas por día, semana, mes y año", "Horas de mayor demanda", "Rentabilidad por producto y categoría", "Rotación y pérdidas de inventario"],
       },
@@ -119,7 +119,7 @@ export const NAV: NavGroup[] = [
         features: ["Cronograma de limpieza", "Registro de temperaturas", "Mantenimiento de máquinas y molinos", "Checklists de apertura y cierre"],
       },
       {
-        slug: "notificaciones", label: "Notificaciones", icon: "Bell", phase: 2, roles: "all",
+        slug: "notificaciones", label: "Notificaciones", icon: "Bell", phase: 3, roles: "all",
         summary: "Alertas de stock, caja y pedidos.",
         features: ["Centro de alertas", "Preferencias por rol", "Avisos por correo o WhatsApp"],
       },
@@ -129,13 +129,17 @@ export const NAV: NavGroup[] = [
         features: ["Autenticación de dos factores", "Sesiones activas", "Registro de auditoría", "Copias de seguridad"],
       },
       {
-        slug: "configuracion", label: "Configuración", icon: "Settings", phase: 2, roles: ["superadmin", "propietario"],
+        slug: "configuracion", label: "Configuración", icon: "Settings", phase: 3, roles: ["superadmin", "propietario"],
         summary: "Datos del negocio, impuestos, impresoras y usuarios.",
         features: ["Datos del negocio y RUC", "Series de boletas y facturas", "Impresoras de tickets", "Usuarios y roles"],
       },
     ],
   },
 ];
+
+/** Última fase construida: los módulos de fases posteriores muestran «Próximamente». */
+export const BUILT_PHASE = 2;
+export const isBuilt = (item: NavItem) => item.phase <= BUILT_PHASE;
 
 export const ALL_ITEMS = NAV.flatMap((g) => g.items);
 
@@ -152,6 +156,6 @@ export const ROLE_LABEL: Record<RoleId, string> = {
 };
 
 export const homeFor = (role: RoleId) => {
-  const first = ALL_ITEMS.find((i) => i.phase === 1 && canAccess(i, role));
+  const first = ALL_ITEMS.find((i) => isBuilt(i) && canAccess(i, role));
   return `/${first?.slug ?? "dashboard"}`;
 };

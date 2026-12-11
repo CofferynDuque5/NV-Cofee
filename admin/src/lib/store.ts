@@ -16,7 +16,32 @@ import type {
   SaleItem,
   StockMovement,
   User,
+  Attendance,
+  Customer,
+  DiningTable,
+  Employee,
+  Expense,
+  Feedback,
+  KitchenTicket,
+  PurchaseOrder,
+  Reservation,
+  Shift,
+  Supplier,
+  TableStatus,
 } from "./types";
+import {
+  seedAttendance,
+  seedCustomers,
+  seedEmployees,
+  seedExpenses,
+  seedFeedback,
+  seedPurchases,
+  seedReservations,
+  seedShifts,
+  seedSuppliers,
+  seedTables,
+  seedTickets,
+} from "./seed2";
 import {
   CATEGORIES,
   DEMO_USERS,
@@ -25,7 +50,7 @@ import {
   seedIngredients,
   seedProducts,
 } from "./seed";
-import { round2, uid } from "./format";
+import { dayKey as dayKeyLocal, round2, uid } from "./format";
 import { scaledQty } from "./costing";
 
 export interface CheckoutInput {
@@ -36,6 +61,7 @@ export interface CheckoutInput {
   orderType: OrderType;
   table?: string;
   customer?: string;
+  customerId?: string;
   docType: DocType;
   ruc?: string;
 }
@@ -51,6 +77,25 @@ interface Data {
   cashMovements: CashMovement[];
   nextNumber: number;
   docSeq: { boleta: number; factura: number; ticket: number };
+  // Fase 2
+  employees: Employee[];
+  shifts: Shift[];
+  attendance: Attendance[];
+  suppliers: Supplier[];
+  purchases: PurchaseOrder[];
+  nextPurchase: number;
+  customers: Customer[];
+  feedback: Feedback[];
+  expenses: Expense[];
+  tables: DiningTable[];
+  reservations: Reservation[];
+  tickets: KitchenTicket[];
+}
+
+export interface ReceiveLine {
+  ingredientId: string;
+  qty: number;
+  unitCost: number;
 }
 
 interface State extends Data {
@@ -76,9 +121,70 @@ interface State extends Data {
   openSession: (amount: number) => void;
   addCashMovement: (type: "ingreso" | "egreso", amount: number, reason: string) => void;
   closeSession: (counted: number, note?: string) => void;
+
+  // Empleados
+  saveEmployee: (e: Employee) => void;
+  saveShift: (s: Shift) => void;
+  deleteShift: (id: string) => void;
+  clockIn: (employeeId: string) => void;
+  clockOut: (employeeId: string, tips: number) => void;
+
+  // Proveedores y compras
+  saveSupplier: (s: Supplier) => void;
+  savePurchase: (po: Omit<PurchaseOrder, "number" | "total"> & { number?: number }) => PurchaseOrder;
+  setPurchaseStatus: (id: string, status: "enviada" | "anulada") => void;
+  receivePurchase: (id: string, lines: ReceiveLine[], invoice: string) => void;
+  payPurchase: (id: string) => void;
+
+  // Clientes
+  saveCustomer: (c: Customer) => void;
+  redeemPoints: (id: string, points: number) => void;
+  addFeedback: (f: Omit<Feedback, "id" | "date" | "status">) => void;
+  resolveFeedback: (id: string) => void;
+
+  // Finanzas
+  saveExpense: (e: Expense) => void;
+  deleteExpense: (id: string) => void;
+
+  // Mesas y reservas
+  setTableStatus: (id: string, status: TableStatus, guests?: number) => void;
+  saveTable: (t: DiningTable) => void;
+  saveReservation: (r: Reservation) => void;
+  setReservationStatus: (id: string, status: Reservation["status"]) => void;
+
+  // Cocina
+  advanceTicket: (id: string) => void;
+  toggleTicketItem: (id: string, index: number) => void;
+  assignTicket: (id: string, employeeId: string | undefined) => void;
+  togglePriority: (id: string) => void;
 }
 
-export const DATA_VERSION = 1;
+export const DATA_VERSION = 2;
+
+/** 1 punto por cada S/ 1 pagado. 100 puntos = S/ 5 de descuento. */
+export const POINTS_PER_SOL = 1;
+export const POINT_VALUE = 0.05;
+export const tierOf = (spent: number) => (spent >= 1000 ? "Oro" : spent >= 400 ? "Plata" : "Bronce");
+
+const BAR_CATEGORIES = new Set(["cat_hot", "cat_cold"]);
+
+function phase2Seed() {
+  const shifts = seedShifts();
+  return {
+    employees: seedEmployees(),
+    shifts,
+    attendance: seedAttendance(shifts),
+    suppliers: seedSuppliers(),
+    purchases: seedPurchases(),
+    nextPurchase: 207,
+    customers: seedCustomers(),
+    feedback: seedFeedback(),
+    expenses: seedExpenses(),
+    tables: seedTables(),
+    reservations: seedReservations(),
+    tickets: seedTickets(),
+  };
+}
 
 function buildSeed(): Data {
   const ingredients = seedIngredients();
@@ -96,8 +202,12 @@ function buildSeed(): Data {
     cashMovements: [],
     nextNumber: hist.nextNumber,
     docSeq: { boleta: 3210, factura: 418, ticket: 1 },
+    ...phase2Seed(),
   };
 }
+
+const upsert = <T extends { id: string }>(list: T[], item: T) =>
+  list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item];
 
 export const categories = CATEGORIES;
 
@@ -165,6 +275,33 @@ export const useStore = create<State>()(
           });
         }
 
+        // Puntos de fidelización
+        const customer = input.customerId ? s.customers.find((c) => c.id === input.customerId) : undefined;
+        const pointsEarned = customer ? Math.floor(total * POINTS_PER_SOL) : 0;
+
+        // Comandas para barra y cocina
+        const byStation = new Map<"barra" | "cocina", KitchenTicket["items"]>();
+        for (const item of input.items) {
+          const prod = productMap.get(item.productId);
+          const station = prod && BAR_CATEGORIES.has(prod.categoryId) ? "barra" : "cocina";
+          const detail = [item.sizeName, ...item.extraNames].filter(Boolean).join(" · ") || undefined;
+          const list = byStation.get(station) ?? [];
+          list.push({ name: item.name, qty: item.qty, detail, note: item.note });
+          byStation.set(station, list);
+        }
+        const newTickets: KitchenTicket[] = [...byStation].map(([station, items]) => ({
+          id: uid("kt"),
+          saleNumber: number,
+          createdAt: now,
+          orderType: input.orderType,
+          table: input.table,
+          customer: customer?.name ?? input.customer,
+          station,
+          items,
+          status: "pendiente",
+          priority: false,
+        }));
+
         const sale: Sale = {
           id: uid("sale"),
           number,
@@ -185,8 +322,22 @@ export const useStore = create<State>()(
           status: "completada",
           cashierId: s.userId ?? "u_caja",
           sessionId: session?.id,
+          customerId: customer?.id,
+          pointsEarned: pointsEarned || undefined,
         };
         set({
+          tickets: [...s.tickets, ...newTickets],
+          customers: customer
+            ? s.customers.map((c) =>
+                c.id === customer.id
+                  ? { ...c, points: c.points + pointsEarned, spent: round2(c.spent + total), visits: c.visits + 1, lastVisit: now }
+                  : c,
+              )
+            : s.customers,
+          tables:
+            input.orderType === "local" && input.table
+              ? s.tables.map((t) => (t.name === input.table && t.status !== "ocupada" ? { ...t, status: "ocupada", since: now } : t))
+              : s.tables,
           sales: [...s.sales, sale],
           ingredients: s.ingredients.map((i) => ingMap.get(i.id) ?? i),
           movements: [...s.movements, ...newMovs],
@@ -220,6 +371,14 @@ export const useStore = create<State>()(
           };
         });
         set({
+          customers: sale.customerId
+            ? s.customers.map((c) =>
+                c.id === sale.customerId
+                  ? { ...c, points: Math.max(0, c.points - (sale.pointsEarned ?? 0)), spent: round2(Math.max(0, c.spent - sale.total)), visits: Math.max(0, c.visits - 1) }
+                  : c,
+              )
+            : s.customers,
+          tickets: s.tickets.filter((t) => !(t.saleNumber === sale.number && t.status !== "entregado")),
           sales: s.sales.map((x) => (x.id === saleId ? { ...x, status: "anulada", voidReason: reason } : x)),
           ingredients: s.ingredients.map((i) => ingMap.get(i.id) ?? i),
           movements: [...s.movements, ...movs],
@@ -308,12 +467,152 @@ export const useStore = create<State>()(
           ),
         });
       },
+
+      /* ---------------- Fase 2 ---------------- */
+
+      saveEmployee: (e) => set((s) => ({ employees: upsert(s.employees, e) })),
+      saveShift: (sh) => set((s) => ({ shifts: upsert(s.shifts, sh) })),
+      deleteShift: (id) => set((s) => ({ shifts: s.shifts.filter((x) => x.id !== id) })),
+      clockIn: (employeeId) => {
+        const s = get();
+        const now = new Date();
+        const date = dayKeyLocal(now);
+        if (s.attendance.some((a) => a.employeeId === employeeId && !a.clockOut)) return;
+        const shift = s.shifts.find((x) => x.employeeId === employeeId && x.date === date);
+        let lateMin = 0;
+        if (shift) {
+          const [h, m] = shift.start.split(":").map(Number);
+          const start = new Date(now);
+          start.setHours(h, m, 0, 0);
+          const [eh, em] = shift.end.split(":").map(Number);
+          const end = new Date(now);
+          end.setHours(eh, em, 0, 0);
+          // tolerancia de 5 minutos; si marca después de que terminó el turno no cuenta como tardanza
+          lateMin = now > end ? 0 : Math.max(0, Math.round((now.getTime() - start.getTime()) / 60000) - 5);
+        }
+        set({ attendance: [...s.attendance, { id: uid("at"), employeeId, date, clockIn: now.toISOString(), lateMin, tips: 0 }] });
+      },
+      clockOut: (employeeId, tips) =>
+        set((s) => ({
+          attendance: s.attendance.map((a) =>
+            a.employeeId === employeeId && !a.clockOut ? { ...a, clockOut: new Date().toISOString(), tips: round2(a.tips + tips) } : a,
+          ),
+        })),
+
+      saveSupplier: (sp) => set((s) => ({ suppliers: upsert(s.suppliers, sp) })),
+      savePurchase: (input) => {
+        const s = get();
+        const existing = s.purchases.find((x) => x.id === input.id);
+        const po: PurchaseOrder = {
+          ...input,
+          number: existing?.number ?? input.number ?? s.nextPurchase,
+          total: round2(input.lines.reduce((a, l) => a + l.qty * l.unitCost, 0)),
+        };
+        set({ purchases: upsert(s.purchases, po), nextPurchase: existing ? s.nextPurchase : s.nextPurchase + 1 });
+        return po;
+      },
+      setPurchaseStatus: (id, status) => set((s) => ({ purchases: s.purchases.map((p) => (p.id === id ? { ...p, status } : p)) })),
+      receivePurchase: (id, lines, invoice) => {
+        const s = get();
+        const po = s.purchases.find((p) => p.id === id);
+        if (!po || po.status === "recibida" || po.status === "anulada") return;
+        // Cada línea recibida entra al inventario con costo promedio ponderado
+        for (const l of lines) {
+          if (l.qty <= 0) continue;
+          get().registerMovement({ ingredientId: l.ingredientId, type: "entrada", qty: l.qty, unitCost: l.unitCost, note: `Recepción OC-${po.number}` });
+        }
+        const sup = s.suppliers.find((x) => x.id === po.supplierId);
+        const now = new Date();
+        const due = new Date(now);
+        due.setDate(now.getDate() + (sup?.creditDays ?? 0));
+        const received = lines.filter((l) => l.qty > 0);
+        set((st) => ({
+          movements: st.movements.map((m) => (m.note === `Recepción OC-${po.number}` && !m.ref ? { ...m, ref: `OC-${po.number}` } : m)),
+          purchases: st.purchases.map((p) =>
+            p.id === id
+              ? {
+                  ...p,
+                  status: "recibida",
+                  receivedAt: now.toISOString(),
+                  invoice: invoice || undefined,
+                  dueDate: dayKeyLocal(due),
+                  paidAt: sup && sup.creditDays === 0 ? now.toISOString() : undefined,
+                  lines: p.lines.map((pl) => {
+                    const r = received.find((x) => x.ingredientId === pl.ingredientId);
+                    return { ...pl, receivedQty: r?.qty ?? 0, unitCost: r?.unitCost ?? pl.unitCost };
+                  }),
+                  total: round2(received.reduce((a, l) => a + l.qty * l.unitCost, 0)),
+                }
+              : p,
+          ),
+        }));
+      },
+      payPurchase: (id) => set((s) => ({ purchases: s.purchases.map((p) => (p.id === id ? { ...p, paidAt: new Date().toISOString() } : p)) })),
+
+      saveCustomer: (c) => set((s) => ({ customers: upsert(s.customers, c) })),
+      redeemPoints: (id, points) =>
+        set((s) => ({ customers: s.customers.map((c) => (c.id === id ? { ...c, points: Math.max(0, c.points - points) } : c)) })),
+      addFeedback: (f) =>
+        set((s) => ({ feedback: [...s.feedback, { ...f, id: uid("fb"), date: new Date().toISOString(), status: f.kind === "reclamo" ? "abierto" : "resuelto" }] })),
+      resolveFeedback: (id) => set((s) => ({ feedback: s.feedback.map((f) => (f.id === id ? { ...f, status: "resuelto" } : f)) })),
+
+      saveExpense: (e) => set((s) => ({ expenses: upsert(s.expenses, e) })),
+      deleteExpense: (id) => set((s) => ({ expenses: s.expenses.filter((x) => x.id !== id) })),
+
+      setTableStatus: (id, status, guests) =>
+        set((s) => ({
+          tables: s.tables.map((t) =>
+            t.id === id ? { ...t, status, since: status === "libre" ? undefined : new Date().toISOString(), guests: status === "ocupada" ? guests ?? t.guests : undefined } : t,
+          ),
+        })),
+      saveTable: (t) => set((s) => ({ tables: upsert(s.tables, t) })),
+      saveReservation: (r) => set((s) => ({ reservations: upsert(s.reservations, r) })),
+      setReservationStatus: (id, status) =>
+        set((s) => {
+          const r = s.reservations.find((x) => x.id === id);
+          const now = new Date().toISOString();
+          return {
+            reservations: s.reservations.map((x) => (x.id === id ? { ...x, status } : x)),
+            tables:
+              r?.tableId && status === "sentada"
+                ? s.tables.map((t) => (t.id === r.tableId ? { ...t, status: "ocupada", since: now, guests: r.people } : t))
+                : r?.tableId && (status === "cancelada" || status === "no asistió")
+                  ? s.tables.map((t) => (t.id === r.tableId && t.status === "reservada" ? { ...t, status: "libre", since: undefined } : t))
+                  : s.tables,
+          };
+        }),
+
+      advanceTicket: (id) =>
+        set((s) => {
+          const now = new Date().toISOString();
+          return {
+            tickets: s.tickets.map((t) => {
+              if (t.id !== id) return t;
+              if (t.status === "pendiente") return { ...t, status: "preparando", startedAt: now, assigneeId: t.assigneeId ?? s.employees.find((e) => e.userId === s.userId)?.id };
+              if (t.status === "preparando") return { ...t, status: "listo", readyAt: now, items: t.items.map((i) => ({ ...i, done: true })) };
+              if (t.status === "listo") return { ...t, status: "entregado", deliveredAt: now };
+              return t;
+            }),
+          };
+        }),
+      toggleTicketItem: (id, index) =>
+        set((s) => ({
+          tickets: s.tickets.map((t) => (t.id === id ? { ...t, items: t.items.map((it, i) => (i === index ? { ...it, done: !it.done } : it)) } : t)),
+        })),
+      assignTicket: (id, employeeId) => set((s) => ({ tickets: s.tickets.map((t) => (t.id === id ? { ...t, assigneeId: employeeId } : t)) })),
+      togglePriority: (id) => set((s) => ({ tickets: s.tickets.map((t) => (t.id === id ? { ...t, priority: !t.priority } : t)) })),
     }),
     {
       name: "nv-coffe-admin",
       version: DATA_VERSION,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
+      // Quien ya usaba la fase 1 conserva sus datos y recibe los datos demo nuevos.
+      migrate: (persisted, version) => {
+        const st = (persisted ?? {}) as Partial<Data>;
+        if (version < 2) return { ...st, ...phase2Seed(), version: DATA_VERSION } as never;
+        return st as never;
+      },
     },
   ),
 );
