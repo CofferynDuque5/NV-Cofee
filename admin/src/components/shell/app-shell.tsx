@@ -8,7 +8,7 @@ import {
   Megaphone, Globe, Bike, BarChart3, Sparkles, Store, SprayCan, Bell, ShieldCheck, Settings, Banknote,
 } from "lucide-react";
 import { Coffee, LogOut, Menu, RotateCcw, Moon, Sun, Lock, X } from "lucide-react";
-import { ALL_ITEMS, NAV, ROLE_LABEL, canAccess, homeFor, type IconName } from "@/lib/nav";
+import { ALL_ITEMS, NAV, ROLE_LABEL, canAccess, homeFor, isBuilt, type IconName } from "@/lib/nav";
 import { useCurrentUser, useStore } from "@/lib/store";
 import { cn } from "@/lib/cn";
 import { Badge, Button, Empty } from "@/components/ui";
@@ -83,7 +83,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                       {item.slug === "inventario" && lowStock > 0 && (
                         <span className="rounded-full bg-accent px-1.5 text-[11px] font-semibold text-[#2b1a12]">{lowStock}</span>
                       )}
-                      {item.phase > 1 && <span className="text-[10px] text-sidebar-muted/60">F{item.phase}</span>}
+                      {!isBuilt(item) && <span className="text-[10px] text-sidebar-muted/60">F{item.phase}</span>}
                     </Link>
                   </li>
                 );

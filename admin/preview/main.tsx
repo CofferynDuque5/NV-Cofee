@@ -11,6 +11,12 @@ import { ProductsView } from "@/views/products";
 import { RecipesView } from "@/views/recipes";
 import { InventoryView } from "@/views/inventory";
 import { ComingSoonView } from "@/views/coming-soon";
+import { EmployeesView } from "@/views/employees";
+import { SuppliersView } from "@/views/suppliers";
+import { CustomersView } from "@/views/customers";
+import { FinanceView } from "@/views/finance";
+import { TablesView } from "@/views/tables";
+import { KitchenView } from "@/views/kitchen";
 import { ALL_ITEMS } from "@/lib/nav";
 
 const ROUTES: Record<string, () => React.ReactNode> = {
@@ -20,6 +26,12 @@ const ROUTES: Record<string, () => React.ReactNode> = {
   "/productos": () => <ProductsView />,
   "/recetas": () => <RecipesView />,
   "/inventario": () => <InventoryView />,
+  "/empleados": () => <EmployeesView />,
+  "/proveedores": () => <SuppliersView />,
+  "/clientes": () => <CustomersView />,
+  "/finanzas": () => <FinanceView />,
+  "/mesas": () => <TablesView />,
+  "/cocina": () => <KitchenView />,
 };
 
 function App() {

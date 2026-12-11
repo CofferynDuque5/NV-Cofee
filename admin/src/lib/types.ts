@@ -115,6 +115,8 @@ export interface Sale {
   status: "completada" | "anulada";
   voidReason?: string;
   cashierId: string;
+  customerId?: string;
+  pointsEarned?: number;
   sessionId?: string;
   demo?: boolean;
 }
@@ -164,4 +166,182 @@ export interface Coupon {
   type: "percent" | "amount";
   value: number;
   description: string;
+}
+
+/* ---------------------------- Fase 2 ---------------------------- */
+
+export interface Employee {
+  id: string;
+  name: string;
+  role: RoleId;
+  dni: string;
+  phone: string;
+  email?: string;
+  /** usuario del sistema vinculado (para ventas por cajero) */
+  userId?: string;
+  payType: "mensual" | "hora";
+  /** sueldo mensual o tarifa por hora, según payType */
+  salary: number;
+  hireDate: string;
+  active: boolean;
+  color: string;
+}
+
+export interface Shift {
+  id: string;
+  employeeId: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** HH:MM */
+  start: string;
+  end: string;
+}
+
+export interface Attendance {
+  id: string;
+  employeeId: string;
+  date: string;
+  clockIn: string;
+  clockOut?: string;
+  /** minutos de tardanza frente al turno programado */
+  lateMin: number;
+  tips: number;
+}
+
+export interface Supplier {
+  id: string;
+  name: string;
+  ruc: string;
+  contact: string;
+  phone: string;
+  email: string;
+  category: string;
+  /** días de crédito */
+  creditDays: number;
+  rating: number;
+  /** precios de lista por insumo (costo por unidad base) */
+  prices: { ingredientId: string; unitCost: number; packQty: number }[];
+  active: boolean;
+}
+
+export type PurchaseStatus = "borrador" | "enviada" | "recibida" | "anulada";
+
+export interface PurchaseLine {
+  ingredientId: string;
+  /** en unidad base del insumo (g, ml, ud) */
+  qty: number;
+  unitCost: number;
+  receivedQty?: number;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  number: number;
+  supplierId: string;
+  createdAt: string;
+  expectedAt?: string;
+  receivedAt?: string;
+  status: PurchaseStatus;
+  lines: PurchaseLine[];
+  total: number;
+  invoice?: string;
+  dueDate?: string;
+  paidAt?: string;
+  note?: string;
+  demo?: boolean;
+}
+
+export type CustomerTier = "Bronce" | "Plata" | "Oro";
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  birthday?: string;
+  points: number;
+  /** total gastado acumulado (S/) */
+  spent: number;
+  visits: number;
+  lastVisit?: string;
+  favorite?: string;
+  consent: boolean;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface Feedback {
+  id: string;
+  customerId?: string;
+  date: string;
+  rating: number;
+  comment: string;
+  kind: "encuesta" | "reclamo";
+  status: "abierto" | "resuelto";
+}
+
+export type ExpenseCategory =
+  | "Alquiler"
+  | "Planilla"
+  | "Servicios"
+  | "Insumos"
+  | "Marketing"
+  | "Mantenimiento"
+  | "Impuestos"
+  | "Otros";
+
+export interface Expense {
+  id: string;
+  date: string;
+  category: ExpenseCategory;
+  description: string;
+  amount: number;
+  kind: "fijo" | "variable";
+  method: PaymentMethod;
+  ref?: string;
+  demo?: boolean;
+}
+
+export type TableStatus = "libre" | "ocupada" | "reservada" | "limpieza";
+
+export interface DiningTable {
+  id: string;
+  name: string;
+  zone: "Salón" | "Terraza" | "Barra";
+  seats: number;
+  status: TableStatus;
+  since?: string;
+  guests?: number;
+}
+
+export interface Reservation {
+  id: string;
+  name: string;
+  phone: string;
+  /** ISO fecha y hora */
+  at: string;
+  people: number;
+  tableId?: string;
+  status: "pendiente" | "confirmada" | "sentada" | "cancelada" | "no asistió";
+  source: "teléfono" | "web" | "WhatsApp" | "presencial";
+  note?: string;
+}
+
+export type TicketStatus = "pendiente" | "preparando" | "listo" | "entregado";
+
+export interface KitchenTicket {
+  id: string;
+  saleNumber: number;
+  createdAt: string;
+  orderType: OrderType;
+  table?: string;
+  customer?: string;
+  station: "barra" | "cocina";
+  items: { name: string; qty: number; detail?: string; note?: string; done?: boolean }[];
+  status: TicketStatus;
+  priority: boolean;
+  assigneeId?: string;
+  startedAt?: string;
+  readyAt?: string;
+  deliveredAt?: string;
 }

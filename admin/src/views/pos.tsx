@@ -19,11 +19,11 @@ import {
   StickyNote,
 } from "lucide-react";
 import { Badge, Button, Card, Dialog, Empty, Field, Input, PageHeader, Select, Table, Tabs, Td, Th, useToast } from "@/components/ui";
-import { categories, DEMO_USERS, useCurrentUser, useStore } from "@/lib/store";
+import { categories, DEMO_USERS, tierOf, useCurrentUser, useStore } from "@/lib/store";
 import { COUPONS } from "@/lib/seed";
 import { unitCostOf } from "@/lib/costing";
 import { dayKey, money, round2, time, dateTime } from "@/lib/format";
-import type { DocType, OrderType, Payment, PaymentMethod, Product, Sale, SaleItem } from "@/lib/types";
+import type { Customer, DocType, OrderType, Payment, PaymentMethod, Product, Sale, SaleItem } from "@/lib/types";
 import { cn } from "@/lib/cn";
 
 const METHODS: { id: PaymentMethod; label: string; icon: React.ReactNode }[] = [
@@ -39,6 +39,14 @@ const IGV = 0.18;
 
 interface CartLine extends SaleItem {
   key: string;
+}
+
+/** Busca un cliente registrado por nombre exacto o teléfono para sumarle puntos. */
+function matchCustomer(customers: Customer[], text: string) {
+  const t = text.trim().toLowerCase();
+  if (!t) return undefined;
+  const digits = t.replace(/\D/g, "");
+  return customers.find((c) => c.name.toLowerCase() === t || (digits.length >= 9 && c.phone.replace(/\D/g, "") === digits));
 }
 
 export function PosView() {
@@ -70,6 +78,7 @@ export function PosView() {
 /* ------------------------------ Nueva venta ------------------------------ */
 
 function NewSale() {
+  const customers = useStore((s) => s.customers);
   const products = useStore((s) => s.products);
   const ingredients = useStore((s) => s.ingredients);
   const extras = useStore((s) => s.extras);
@@ -263,6 +272,7 @@ function NewSale() {
             orderType,
             table: orderType === "local" ? table || undefined : undefined,
             customer: customer || undefined,
+            customerId: matchCustomer(customers, customer)?.id,
             docType,
             ruc,
           })}
@@ -302,6 +312,9 @@ function CartPanel(props: {
 }) {
   const { cart, setCart } = props;
   const user = useCurrentUser();
+  const tables = useStore((s) => s.tables);
+  const customers = useStore((s) => s.customers);
+  const matched = matchCustomer(customers, props.customer);
   const canDiscount = user && ["superadmin", "propietario", "gerente"].includes(user.role);
   const changeQty = (key: string, d: number) =>
     setCart((c) => c.flatMap((l) => (l.key !== key ? [l] : l.qty + d <= 0 ? [] : [{ ...l, qty: l.qty + d }])));
@@ -324,17 +337,35 @@ function CartPanel(props: {
           {props.orderType === "local" ? (
             <Select value={props.table} onChange={(e) => props.setTable(e.target.value)} aria-label="Mesa">
               <option value="">Sin mesa</option>
-              {Array.from({ length: 12 }, (_, i) => `Mesa ${String(i + 1).padStart(2, "0")}`).map((m) => (
-                <option key={m}>{m}</option>
+              {tables.map((t) => (
+                <option key={t.id} value={t.name}>
+                  {t.name} · {t.status === "libre" ? "libre" : t.status}
+                </option>
               ))}
             </Select>
           ) : null}
           <Input
             value={props.customer}
             onChange={(e) => props.setCustomer(e.target.value)}
-            placeholder={props.orderType === "delivery" ? "Cliente y dirección" : "Cliente (opcional)"}
+            placeholder={props.orderType === "delivery" ? "Cliente y dirección" : "Cliente o teléfono (suma puntos)"}
             className={props.orderType === "local" ? "" : "col-span-2"}
+            list="pos-customers"
           />
+          <datalist id="pos-customers">
+            {customers.map((c) => (
+              <option key={c.id} value={c.name}>
+                {c.phone} · {c.points} pts
+              </option>
+            ))}
+          </datalist>
+          {matched && (
+            <div className="col-span-2 flex items-center justify-between rounded-lg bg-olive-soft px-2.5 py-1.5 text-xs text-olive">
+              <span>
+                Cliente {tierOf(matched.spent)} · {matched.points} pts
+              </span>
+              <span>+{Math.floor(props.total)} pts con esta compra</span>
+            </div>
+          )}
         </div>
       </div>
 
